@@ -6,7 +6,6 @@
   const heading = document.getElementById('playlist-heading');
   const back = document.getElementById('back');
   const video = document.getElementById('embrace');
-  const audio = document.getElementById('audio');
   const motionButton = document.getElementById('motion');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = document.getElementById('petals');
@@ -115,13 +114,10 @@
     playlist.hidden = false;
     body.dataset.view = 'playlist';
     heading.focus();
-    if (!document.getElementById('player-controls').hidden && audio.paused) {
-      document.getElementById('play').click();
-    }
   });
 
   back.addEventListener('click', () => {
-    audio.pause();
+    window.dispatchEvent(new Event('xatspace:close-player'));
     playlist.hidden = true;
     intro.hidden = false;
     body.dataset.view = 'intro';

@@ -1,201 +1,278 @@
 (() => {
   'use strict';
 
-  const tracks = (window.xatPlaylist || []).filter((track) => track?.src && track.title);
+  const byId = (id) => document.getElementById(id);
+  const videoIdFormat = /^[\w-]{11}$/;
+  const tracks = (window.xatPlaylist || []).filter((track) => track?.title && videoIdFormat.test(track.videoId));
   if (!tracks.length) return;
 
-  const byId = (id) => document.getElementById(id);
-  const playlist = byId('track-list');
-  const cover = byId('track-art');
+  const controls = byId('player-controls');
+  const trackList = byId('track-list');
+  const art = byId('track-art');
   const title = byId('track-title');
   const artist = byId('track-artist');
-  const audio = byId('audio');
+  const panel = byId('video-panel');
+  const mount = byId('youtube-player');
+  const externalLink = byId('open-youtube');
+  const close = byId('close-video');
   const play = byId('play');
-  const mute = byId('mute');
-  const volume = byId('volume');
-  const seek = byId('seek');
-  const elapsed = byId('elapsed');
-  const duration = byId('duration');
+  const playExternal = byId('play-external');
   const status = byId('player-status');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let selectedIndex = 0;
-  let playbackRequest = 0;
+  let activeVideo;
+  let playerApi;
 
-  function formatTime(seconds) {
-    const totalSeconds = Number.isFinite(seconds) ? Math.floor(seconds) : 0;
-    return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
+  function loadYouTubeApi() {
+    if (typeof window.YT?.Player === 'function') return Promise.resolve(window.YT);
+    if (!playerApi) {
+      playerApi = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        script.async = true;
+        const timeout = window.setTimeout(fail, 12000);
+
+        function fail() {
+          window.clearTimeout(timeout);
+          script.remove();
+          reject(new Error('YouTube Player API indisponível.'));
+        }
+
+        window.onYouTubeIframeAPIReady = () => {
+          window.clearTimeout(timeout);
+          resolve(window.YT);
+        };
+        script.addEventListener('error', fail, { once: true });
+        document.head.append(script);
+      });
+      playerApi.catch(() => { playerApi = undefined; });
+    }
+    return playerApi;
   }
 
-  function updateTime() {
-    const canSeek = Number.isFinite(audio.duration) && audio.duration > 0;
-    seek.disabled = !canSeek;
-    seek.max = canSeek ? audio.duration : 1;
-    seek.value = canSeek ? audio.currentTime : 0;
-    elapsed.textContent = formatTime(audio.currentTime);
-    duration.textContent = canSeek ? formatTime(audio.duration) : '–:––';
-    seek.setAttribute('aria-valuetext', `${elapsed.textContent} de ${duration.textContent}`);
-    seek.style.setProperty('--progress', `${canSeek ? audio.currentTime / audio.duration * 100 : 0}%`);
-  }
-
-  function updatePlaybackButton() {
-    const playing = !audio.paused && !audio.ended;
+  function setPlaybackButton(playing) {
     play.dataset.playing = String(playing);
     play.setAttribute('aria-label', playing ? 'Pausar' : 'Reproduzir');
   }
 
-  function updateVolume() {
-    const silent = audio.muted || audio.volume === 0;
-    mute.dataset.muted = String(silent);
-    mute.setAttribute('aria-label', silent ? 'Ativar som' : 'Silenciar');
-    volume.value = audio.volume;
-    volume.style.setProperty('--progress', `${audio.volume * 100}%`);
+  function destroyVideo() {
+    const previous = activeVideo;
+    activeVideo = undefined;
+    previous?.observer?.disconnect();
+    window.clearTimeout(previous?.loadTimeout);
+    previous?.player?.destroy();
+    mount.replaceChildren();
+    setPlaybackButton(false);
   }
 
-  async function startPlayback() {
-    const request = ++playbackRequest;
+  function closeVideo() {
+    destroyVideo();
+    controls.dataset.videoOpen = 'false';
+    panel.hidden = true;
     status.textContent = '';
-    if (audio.error) audio.load();
-    try {
-      await audio.play();
-    } catch (error) {
-      if (request !== playbackRequest || error.name === 'AbortError') return;
-      status.textContent = error.name === 'NotAllowedError'
-        ? 'Toque em reproduzir para ouvir a faixa.'
-        : 'Não foi possível reproduzir esta faixa.';
-      updatePlaybackButton();
+  }
+
+  function playWhenVisible(video) {
+    if (video !== activeVideo || !video.ready || !video.onScreen || video.requested || document.hidden) return;
+    video.requested = true;
+    video.player.playVideo();
+  }
+
+  function updatePlayerState(video, state, YT) {
+    if (video !== activeVideo) return;
+    setPlaybackButton(state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING);
+    if (state === YT.PlayerState.PLAYING) status.textContent = '';
+    if (state === YT.PlayerState.ENDED) {
+      if (selectedIndex < tracks.length - 1) selectTrack(selectedIndex + 1, true);
+      else closeVideo();
     }
   }
 
-  function showCover(url) {
-    cover.hidden = !url;
-    if (url) cover.src = url;
-    else cover.removeAttribute('src');
+  function createFrame(track) {
+    const frame = document.createElement('iframe');
+    const url = new URL(`https://www.youtube.com/embed/${track.videoId}`);
+    url.search = new URLSearchParams({ enablejsapi: '1', origin: window.location.origin, playsinline: '1', controls: '1', rel: '0' });
+    frame.id = 'youtube-frame';
+    frame.title = `${track.title} — YouTube`;
+    frame.width = '480';
+    frame.height = '270';
+    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.src = url.href;
+    return frame;
   }
 
-  function changeTrack(index, shouldPlay) {
+  async function openVideo(track, scrollToVideo = false) {
+    const focusWasInPlayer = document.activeElement === play || document.activeElement === activeVideo?.frame;
+    destroyVideo();
+    if (!/^https?:$/.test(window.location.protocol)) {
+      status.textContent = 'Abra a faixa no YouTube ou use a prévia pelo servidor para tocar aqui.';
+      return;
+    }
+
+    const frame = createFrame(track);
+    const video = { frame, ready: false, onScreen: false, requested: false };
+    activeVideo = video;
+    controls.dataset.videoOpen = 'true';
+    panel.hidden = false;
+    mount.replaceChildren(frame);
+    status.textContent = 'Carregando vídeo…';
+    if (focusWasInPlayer) close.focus({ preventScroll: true });
+    if (scrollToVideo) frame.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (typeof IntersectionObserver === 'function') {
+      video.observer = new IntersectionObserver(([entry]) => {
+        video.onScreen = entry.intersectionRatio >= 0.51;
+        playWhenVisible(video);
+      }, { threshold: 0.51 });
+      video.observer.observe(frame);
+    }
+    video.loadTimeout = window.setTimeout(() => {
+      if (video === activeVideo && !video.ready) status.textContent = 'Se o vídeo não carregar, abra a faixa no YouTube.';
+    }, 12000);
+
+    try {
+      const YT = await loadYouTubeApi();
+      if (video !== activeVideo) return;
+      video.player = new YT.Player(frame.id, {
+        events: {
+          onReady(event) {
+            if (video !== activeVideo) return;
+            window.clearTimeout(video.loadTimeout);
+            video.player = event.target;
+            video.ready = true;
+            status.textContent = '';
+            playWhenVisible(video);
+          },
+          onStateChange(event) { updatePlayerState(video, event.data, YT); },
+          onAutoplayBlocked() {
+            if (video === activeVideo) {
+              setPlaybackButton(false);
+              status.textContent = 'Use o botão de reprodução no vídeo.';
+            }
+          },
+          onError(event) {
+            if (video !== activeVideo) return;
+            window.clearTimeout(video.loadTimeout);
+            video.requested = true;
+            setPlaybackButton(false);
+            status.textContent = [101, 150].includes(event.data)
+              ? 'Este vídeo só pode ser reproduzido no YouTube.'
+              : 'O vídeo ficou indisponível aqui. Abra a faixa no YouTube.';
+          },
+        },
+      });
+    } catch {
+      if (video === activeVideo) {
+        window.clearTimeout(video.loadTimeout);
+        status.textContent = 'Use o botão de reprodução no vídeo ou abra a faixa no YouTube.';
+      }
+    }
+  }
+
+  function showArtwork(image, track) {
+    const source = track.cover || track.coverFallback;
+    image.dataset.fallback = track.cover ? track.coverFallback || '' : '';
+    image.hidden = !source;
+    if (source) image.src = source;
+    else image.removeAttribute('src');
+  }
+
+  function useFallbackArtwork(event) {
+    const image = event.currentTarget;
+    if (image.dataset.fallback) {
+      const fallback = image.dataset.fallback;
+      delete image.dataset.fallback;
+      image.src = fallback;
+    } else {
+      image.hidden = true;
+    }
+  }
+
+  function selectTrack(index, keepVideoOpen = false) {
     selectedIndex = (index + tracks.length) % tracks.length;
     const track = tracks[selectedIndex];
-    const selectedCard = cards[selectedIndex];
-
-    ++playbackRequest;
-    status.textContent = '';
-    audio.src = track.src;
+    const watchUrl = `https://www.youtube.com/watch?v=${track.videoId}`;
     title.textContent = track.title;
     artist.textContent = track.artist || '';
-    showCover(track.cover);
+    externalLink.href = watchUrl;
+    playExternal.href = watchUrl;
+    externalLink.hidden = Boolean(track.externalOnly);
+    play.hidden = Boolean(track.externalOnly);
+    playExternal.hidden = !track.externalOnly;
+    showArtwork(art, track);
+    if (track.externalOnly) closeVideo();
+    status.textContent = '';
     for (const card of cards) card.removeAttribute('aria-current');
-    selectedCard.setAttribute('aria-current', 'true');
-    if (playlist.clientWidth && selectedCard.getClientRects().length) {
-      const listBounds = playlist.getBoundingClientRect();
-      const cardBounds = selectedCard.getBoundingClientRect();
+    const selected = cards[selectedIndex];
+    selected.setAttribute('aria-current', 'true');
+    if (trackList.clientWidth && selected.getClientRects().length) {
+      const listBounds = trackList.getBoundingClientRect();
+      const cardBounds = selected.getBoundingClientRect();
       const middle = cardBounds.left - listBounds.left + (cardBounds.width - listBounds.width) / 2;
-      playlist.scrollTo({ left: playlist.scrollLeft + middle, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+      const behavior = reducedMotion.matches ? 'instant' : 'smooth';
+      trackList.scrollTo({ left: trackList.scrollLeft + middle, behavior });
     }
-    updateTime();
-    updatePlaybackButton();
-    if (shouldPlay) void startPlayback();
+    if (keepVideoOpen && !track.externalOnly) void openVideo(track);
   }
 
   function createCard(track, index) {
     const button = document.createElement('button');
     const artwork = document.createElement('span');
+    const image = document.createElement('img');
     const caption = document.createElement('span');
     const name = document.createElement('span');
     const performer = document.createElement('span');
-
     button.type = 'button';
     button.className = 'track-card';
     artwork.className = 'track-cover';
     artwork.setAttribute('aria-hidden', 'true');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.addEventListener('error', useFallbackArtwork);
+    showArtwork(image, track);
+    artwork.append(image);
     caption.className = 'track-caption';
     name.className = 'track-name';
     name.textContent = track.title;
     performer.className = 'track-artist';
     performer.textContent = track.artist || '';
-    if (track.cover) {
-      const image = new Image();
-      image.alt = '';
-      image.loading = 'lazy';
-      image.addEventListener('error', () => image.remove(), { once: true });
-      image.src = track.cover;
-      artwork.append(image);
-    }
     caption.append(name, performer);
     button.append(artwork, caption);
     button.addEventListener('click', () => {
-      if (index === selectedIndex) void startPlayback();
-      else changeTrack(index, true);
+      if (selectedIndex !== index) selectTrack(index, !panel.hidden);
     });
     return button;
   }
 
-  function stepTrack(offset) {
-    changeTrack(selectedIndex + offset, !audio.paused && !audio.ended);
-  }
-
   const cards = tracks.map(createCard);
-  playlist.replaceChildren(...cards);
-  playlist.hidden = false;
+  trackList.replaceChildren(...cards);
+  trackList.hidden = false;
   byId('empty-playlist').hidden = true;
-  byId('player-controls').hidden = false;
+  controls.hidden = false;
 
-  const backward = [byId('carousel-prev'), byId('previous')];
-  const forward = [byId('carousel-next'), byId('next')];
-  for (const button of backward) {
-    button.hidden = tracks.length < 2 && button.id === 'carousel-prev';
-    button.disabled = tracks.length < 2;
-    button.addEventListener('click', () => stepTrack(-1));
-  }
-  for (const button of forward) {
-    button.hidden = tracks.length < 2 && button.id === 'carousel-next';
-    button.disabled = tracks.length < 2;
-    button.addEventListener('click', () => stepTrack(1));
+  for (const [id, offset] of [['previous', -1], ['next', 1]]) {
+    const control = byId(id);
+    control.disabled = tracks.length < 2;
+    control.addEventListener('click', () => selectTrack(selectedIndex + offset, !panel.hidden));
   }
 
-  cover.addEventListener('error', () => { cover.hidden = true; });
   play.addEventListener('click', () => {
-    if (audio.paused || audio.ended) void startPlayback();
-    else {
-      ++playbackRequest;
-      audio.pause();
-    }
+    if (!activeVideo) void openVideo(tracks[selectedIndex], true);
+    else if (!activeVideo.ready) activeVideo.frame.focus();
+    else if (play.dataset.playing === 'true') activeVideo.player.pauseVideo();
+    else activeVideo.player.playVideo();
   });
-  mute.addEventListener('click', () => {
-    if (audio.volume === 0) {
-      audio.volume = 0.75;
-      audio.muted = false;
-    } else audio.muted = !audio.muted;
+  close.addEventListener('click', () => {
+    closeVideo();
+    play.focus({ preventScroll: true });
   });
-  volume.addEventListener('input', () => {
-    audio.volume = volume.valueAsNumber;
-    audio.muted = false;
+  art.addEventListener('error', useFallbackArtwork);
+  document.addEventListener('visibilitychange', () => {
+    if (activeVideo) playWhenVisible(activeVideo);
   });
-  seek.addEventListener('input', () => {
-    if (!seek.disabled) audio.currentTime = seek.valueAsNumber;
-    updateTime();
-  });
-
-  for (const event of ['timeupdate', 'durationchange', 'loadedmetadata', 'emptied']) {
-    audio.addEventListener(event, updateTime);
-  }
-  for (const event of ['play', 'pause', 'ended']) {
-    audio.addEventListener(event, updatePlaybackButton);
-  }
-  audio.addEventListener('volumechange', updateVolume);
-  audio.addEventListener('waiting', () => { status.textContent = 'Carregando faixa…'; });
-  audio.addEventListener('playing', () => { status.textContent = ''; });
-  audio.addEventListener('pause', () => {
-    if (!audio.error) status.textContent = '';
-  });
-  audio.addEventListener('error', () => {
-    status.textContent = 'Esta faixa está indisponível.';
-    updatePlaybackButton();
-  });
-  audio.addEventListener('ended', () => {
-    if (tracks.length > 1 && selectedIndex < tracks.length - 1) changeTrack(selectedIndex + 1, true);
-  });
-
-  audio.volume = volume.valueAsNumber;
-  updateVolume();
-  changeTrack(0, false);
+  window.addEventListener('xatspace:close-player', closeVideo);
+  window.addEventListener('pagehide', closeVideo);
+  closeVideo();
+  selectTrack(0);
 })();
