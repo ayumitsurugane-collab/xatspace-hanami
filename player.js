@@ -67,7 +67,6 @@
 
   function closeVideo() {
     destroyVideo();
-    controls.dataset.videoOpen = 'false';
     panel.hidden = true;
     status.textContent = '';
   }
@@ -114,7 +113,6 @@
     const frame = createFrame(track);
     const video = { frame, ready: false, onScreen: false, requested: false };
     activeVideo = video;
-    controls.dataset.videoOpen = 'true';
     panel.hidden = false;
     mount.replaceChildren(frame);
     status.textContent = 'Carregando vídeo…';

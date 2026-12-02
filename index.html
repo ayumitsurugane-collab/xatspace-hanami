@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#211221">
   <title>Hanami · xatspace</title>
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="playlist.js?v=2" defer></script>
-  <script src="player.js?v=2" defer></script>
-  <script src="scene.js?v=2" defer></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="playlist.js?v=3" defer></script>
+  <script src="player.js?v=3" defer></script>
+  <script src="scene.js?v=3" defer></script>
 </head>
 <body>
   <div class="scene" aria-hidden="true">
@@ -59,11 +59,6 @@
           <img id="track-art" alt="" hidden>
         </div>
 
-        <div class="video-panel" id="video-panel" hidden>
-          <button class="close-video" id="close-video" type="button"><svg aria-hidden="true"><use href="#icon-close"/></svg> Voltar à capa</button>
-          <div id="youtube-player" class="youtube-player"></div>
-        </div>
-
         <div class="cover-info">
           <div class="now-playing" aria-live="polite" aria-atomic="true">
             <h3 id="track-title"></h3>
@@ -77,6 +72,11 @@
           </div>
           <a class="watch-link" id="open-youtube" target="_blank" rel="noopener" aria-label="Abrir faixa no YouTube em nova guia">YouTube <svg aria-hidden="true"><use href="#icon-external"/></svg></a>
         </div>
+      </div>
+
+      <div class="video-panel" id="video-panel" hidden>
+        <button class="close-video" id="close-video" type="button"><svg aria-hidden="true"><use href="#icon-close"/></svg> Fechar vídeo</button>
+        <div id="youtube-player" class="youtube-player"></div>
       </div>
       <p id="player-status" class="player-status" role="status"></p>
       <div id="track-list" class="track-list" aria-label="Faixas" hidden></div>
