@@ -1,6 +1,7 @@
 (() => {
   const body = document.body;
   const intro = document.getElementById('intro');
+  const avatarFrame = document.getElementById('intro-avatar');
   const entry = document.getElementById('enter');
   const playlist = document.getElementById('playlist');
   const heading = document.getElementById('playlist-heading');
@@ -29,6 +30,53 @@
   let frame = 0;
   let previousTime = 0;
   let motionPaused = reducedMotion.matches;
+
+  function avatarSources(value) {
+    if (typeof value !== 'string' && typeof value !== 'number') return [];
+    const setting = String(value).trim();
+    if (/^\d+$/.test(setting)) return [`https://xat.me/web_gear/chat/av/${setting}.png`];
+
+    return setting.split(/#(?=(?:https?:)?\/\/)/).flatMap((candidate) => {
+      if (!/^(?:https?:)?\/\//i.test(candidate)) return [];
+      try {
+        const url = new URL(candidate, 'https://xat.me');
+        if (url.protocol === 'http:') url.protocol = 'https:';
+        return url.protocol === 'https:' && !url.username && !url.password ? [url.href] : [];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  async function loadProfilePhoto() {
+    const endpoint = new URL('https://xat.me/web_gear/chat/profile2.php');
+    endpoint.search = new URLSearchParams({ n: 'TommyShelby', cb: String(Date.now()) });
+
+    try {
+      const response = await fetch(endpoint, { cache: 'no-store', credentials: 'omit' });
+      if (!response.ok) return;
+      const profile = (await response.json()).Err?.Media;
+      if (!profile) return;
+      const sources = new Set([...avatarSources(profile.avatar2), ...avatarSources(profile.avatar)]);
+
+      for (const source of sources) {
+        const image = new Image(152, 152);
+        image.alt = 'xatのプロフィール写真';
+        image.referrerPolicy = 'no-referrer';
+        image.src = source;
+        try {
+          await image.decode();
+          avatarFrame.replaceChildren(image);
+          avatarFrame.hidden = false;
+          return;
+        } catch {
+          continue;
+        }
+      }
+    } catch {
+      // The entry button stays available if the public profile is temporarily unreachable.
+    }
+  }
 
   function makeSprite() {
     const sprite = document.createElement('canvas');
@@ -202,4 +250,5 @@
   window.addEventListener('resize', resize);
   resize();
   setMotion(motionPaused);
+  void loadProfilePhoto();
 })();
