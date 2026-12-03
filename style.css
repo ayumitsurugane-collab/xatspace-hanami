@@ -352,12 +352,13 @@ body[data-view='playlist'] .scene-color { background-color: rgb(45 28 83 / .12);
   padding: .3rem .5rem;
   color: #fceaf6;
   font: italic 1rem/1.48 Georgia, 'Times New Roman', serif;
-  text-decoration: underline dotted rgb(255 225 244 / .55);
-  text-underline-offset: .22em;
   text-shadow: 0 1px 6px #251735, 0 1px 14px #251735;
 }
 .love-note summary::-webkit-details-marker { display: none; }
 .love-note summary:focus-visible { outline: 2px solid #ffe6f0; outline-offset: 3px; }
+.love-note[data-phase='rest'] .love-note-text { opacity: 0; transition: opacity .42s ease; }
+.love-note[data-phase='rest'] summary { cursor: default; }
+.love-note-pending { visibility: hidden; }
 .love-note-translation {
   position: relative;
   margin: .55rem 0 0;

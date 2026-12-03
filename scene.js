@@ -7,6 +7,12 @@
   const heading = document.getElementById('playlist-heading');
   const back = document.getElementById('back');
   const loveNote = document.getElementById('love-note');
+  const noteSummary = loveNote.querySelector('summary');
+  const noteText = noteSummary.querySelector('.love-note-text');
+  const noteLetters = Array.from(noteText.textContent);
+  const noteWritten = document.createTextNode(noteText.textContent);
+  const notePending = document.createElement('span');
+  const noteTiming = { letter: 36, hold: 8000, rest: 3500, opening: 430 };
   const video = document.getElementById('embrace');
   const motionButton = document.getElementById('motion');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -31,6 +37,13 @@
   let frame = 0;
   let previousTime = 0;
   let motionPaused = reducedMotion.matches;
+  let noteTimer = 0;
+  let noteLength = 0;
+
+  noteSummary.setAttribute('aria-label', noteText.textContent);
+  noteText.setAttribute('aria-hidden', 'true');
+  notePending.className = 'love-note-pending';
+  noteText.replaceChildren(noteWritten, notePending);
 
   function avatarSources(value) {
     if (typeof value !== 'string' && typeof value !== 'number') return [];
@@ -216,8 +229,51 @@
     frame = requestAnimationFrame(animate);
   }
 
+  function renderLoveNote() {
+    noteWritten.data = noteLetters.slice(0, noteLength).join('');
+    notePending.textContent = noteLetters.slice(noteLength).join('');
+  }
+
+  function showLoveNote() {
+    window.clearTimeout(noteTimer);
+    delete loveNote.dataset.phase;
+    noteLength = noteLetters.length;
+    renderLoveNote();
+
+    if (playlist.hidden || motionPaused || reducedMotion.matches || loveNote.open || noteSummary.matches(':focus-visible')) return;
+
+    noteTimer = window.setTimeout(() => {
+      loveNote.dataset.phase = 'rest';
+      noteTimer = window.setTimeout(startLoveNote, noteTiming.rest);
+    }, noteTiming.hold);
+  }
+
+  function typeLoveNote() {
+    noteLength += 1;
+    renderLoveNote();
+    if (noteLength === noteLetters.length) {
+      showLoveNote();
+    } else {
+      noteTimer = window.setTimeout(typeLoveNote, noteTiming.letter);
+    }
+  }
+
+  function startLoveNote(delay = 0) {
+    window.clearTimeout(noteTimer);
+    if (motionPaused || reducedMotion.matches || loveNote.open || noteSummary.matches(':focus-visible')) {
+      showLoveNote();
+      return;
+    }
+
+    delete loveNote.dataset.phase;
+    noteLength = 0;
+    renderLoveNote();
+    noteTimer = window.setTimeout(typeLoveNote, delay);
+  }
+
   function setMotion(paused) {
     motionPaused = paused;
+    showLoveNote();
     motionButton.setAttribute('aria-pressed', String(paused));
     motionButton.setAttribute('aria-label', paused ? '背景のアニメーションを再開' : '背景のアニメーションを一時停止');
     cancelAnimationFrame(frame);
@@ -236,25 +292,35 @@
     body.dataset.view = 'playlist';
     window.dispatchEvent(new Event('xatspace:start-player'));
     heading.focus();
+    startLoveNote(noteTiming.opening);
   });
 
   back.addEventListener('click', () => {
     window.dispatchEvent(new Event('xatspace:close-player'));
-    if (loveNote) loveNote.open = false;
+    loveNote.open = false;
     playlist.hidden = true;
+    showLoveNote();
     intro.hidden = false;
     body.dataset.view = 'intro';
     entry.focus();
   });
 
-  loveNote?.addEventListener('pointerenter', (event) => {
-    if (event.pointerType === 'mouse') loveNote.open = true;
+  loveNote.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'mouse' && loveNote.dataset.phase !== 'rest') {
+      loveNote.open = true;
+      showLoveNote();
+    }
   });
-  loveNote?.addEventListener('pointerleave', (event) => {
+  loveNote.addEventListener('pointerleave', (event) => {
     if (event.pointerType === 'mouse') loveNote.open = false;
   });
+  loveNote.addEventListener('toggle', showLoveNote);
+  noteSummary.addEventListener('focus', () => {
+    if (noteSummary.matches(':focus-visible')) showLoveNote();
+  });
+  noteSummary.addEventListener('blur', showLoveNote);
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && loveNote?.open) loveNote.open = false;
+    if (event.key === 'Escape' && loveNote.open) loveNote.open = false;
   });
 
   motionButton.addEventListener('click', () => setMotion(!motionPaused));
