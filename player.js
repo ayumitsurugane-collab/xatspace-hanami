@@ -13,6 +13,8 @@
   const audio = byId('playlist-audio');
   const play = byId('play');
   const progress = byId('progress');
+  const elapsedClock = byId('player-elapsed');
+  const durationClock = byId('player-duration');
   const volume = byId('volume');
   const mute = byId('mute');
   const status = byId('player-status');
@@ -36,9 +38,13 @@
   }
 
   function updateProgress(percent) {
+    const elapsedTime = formatTime(percent * seekDuration / 100);
+    const totalTime = formatTime(seekDuration);
     progress.value = percent;
     progress.style.setProperty('--progress', `${percent}%`);
-    progress.setAttribute('aria-valuetext', `${formatTime(percent * seekDuration / 100)} ／ ${formatTime(seekDuration)}`);
+    progress.setAttribute('aria-valuetext', `${elapsedTime} ／ ${totalTime}`);
+    if (elapsedClock.textContent !== elapsedTime) elapsedClock.textContent = elapsedTime;
+    if (durationClock.textContent !== totalTime) durationClock.textContent = totalTime;
   }
 
   function updateVolume() {
