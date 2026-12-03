@@ -44,7 +44,7 @@
         function fail() {
           window.clearTimeout(timeout);
           script.remove();
-          reject(new Error('YouTube Player API indisponível.'));
+          reject(new Error('YouTubeプレーヤーAPIを利用できません。'));
         }
 
         window.onYouTubeIframeAPIReady = () => {
@@ -61,7 +61,7 @@
 
   function setPlaybackButton(playing) {
     play.dataset.playing = String(playing);
-    play.setAttribute('aria-label', playing ? 'Pausar' : 'Reproduzir');
+    play.setAttribute('aria-label', playing ? '一時停止' : '再生');
   }
 
   function formatTime(seconds) {
@@ -72,7 +72,7 @@
   function updateProgress(percent) {
     progress.value = percent;
     progress.style.setProperty('--progress', `${percent}%`);
-    progress.setAttribute('aria-valuetext', `${formatTime(percent * seekDuration / 100)} de ${formatTime(seekDuration)}`);
+    progress.setAttribute('aria-valuetext', `${formatTime(percent * seekDuration / 100)}／${formatTime(seekDuration)}`);
   }
 
   function updateVolume() {
@@ -80,7 +80,7 @@
     volume.value = volumeLevel;
     volume.style.setProperty('--progress', `${volumeLevel}%`);
     mute.dataset.muted = String(isSilent);
-    mute.setAttribute('aria-label', isSilent ? 'Ativar som' : 'Silenciar');
+    mute.setAttribute('aria-label', isSilent ? 'ミュート解除' : 'ミュート');
   }
 
   function applyVolume() {
@@ -150,9 +150,9 @@
   function createFrame(track) {
     const frame = document.createElement('iframe');
     const url = new URL(`https://www.youtube.com/embed/${track.videoId}`);
-    url.search = new URLSearchParams({ enablejsapi: '1', origin: window.location.origin, playsinline: '1', controls: '1', rel: '0' });
+    url.search = new URLSearchParams({ enablejsapi: '1', origin: window.location.origin, playsinline: '1', controls: '1', rel: '0', hl: 'ja' });
     frame.id = 'youtube-frame';
-    frame.title = `${track.title} — YouTube`;
+    frame.title = `${track.title}（YouTube）`;
     frame.width = '480';
     frame.height = '270';
     frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
@@ -166,7 +166,7 @@
     const focusWasInPlayer = document.activeElement === play || document.activeElement === activeVideo?.frame;
     destroyVideo();
     if (!/^https?:$/.test(window.location.protocol)) {
-      status.textContent = 'Abra a faixa no YouTube ou use a prévia pelo servidor para tocar aqui.';
+      status.textContent = 'YouTubeで曲を開くか、サーバー経由のプレビューで再生してください。';
       return;
     }
 
@@ -175,7 +175,7 @@
     activeVideo = video;
     panel.hidden = false;
     mount.replaceChildren(frame);
-    status.textContent = 'Carregando vídeo…';
+    status.textContent = '動画を読み込み中…';
     if (focusWasInPlayer) close.focus({ preventScroll: true });
     if (scrollToVideo) frame.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (typeof IntersectionObserver === 'function') {
@@ -186,7 +186,7 @@
       video.observer.observe(frame);
     }
     video.loadTimeout = window.setTimeout(() => {
-      if (video === activeVideo && !video.ready) status.textContent = 'Se o vídeo não carregar, abra a faixa no YouTube.';
+      if (video === activeVideo && !video.ready) status.textContent = '動画が表示されない場合は、YouTubeで開いてください。';
     }, 12000);
 
     try {
@@ -208,7 +208,7 @@
           onAutoplayBlocked() {
             if (video === activeVideo) {
               setPlaybackButton(false);
-              status.textContent = 'Use o botão de reprodução no vídeo.';
+              status.textContent = '動画内の再生ボタンを押してください。';
             }
           },
           onError(event) {
@@ -219,15 +219,15 @@
             setPlaybackButton(false);
             progress.disabled = true;
             status.textContent = [101, 150].includes(event.data)
-              ? 'Este vídeo só pode ser reproduzido no YouTube.'
-              : 'O vídeo ficou indisponível aqui. Abra a faixa no YouTube.';
+              ? 'この動画はYouTubeでのみ再生できます。'
+              : 'このページでは動画を再生できません。YouTubeで開いてください。';
           },
         },
       });
     } catch {
       if (video === activeVideo) {
         window.clearTimeout(video.loadTimeout);
-        status.textContent = 'Use o botão de reprodução no vídeo ou abra a faixa no YouTube.';
+        status.textContent = '動画内の再生ボタンを押すか、YouTubeで開いてください。';
       }
     }
   }

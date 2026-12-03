@@ -170,7 +170,7 @@
   function setMotion(paused) {
     motionPaused = paused;
     motionButton.setAttribute('aria-pressed', String(paused));
-    motionButton.setAttribute('aria-label', paused ? 'Ativar animação do fundo' : 'Pausar animação do fundo');
+    motionButton.setAttribute('aria-label', paused ? '背景のアニメーションを再開' : '背景のアニメーションを一時停止');
     cancelAnimationFrame(frame);
     previousTime = 0;
     if (paused) {
