@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#211221">
   <title>花見</title>
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
   <script src="playlist.js?v=7" defer></script>
   <script src="player.js?v=8" defer></script>
-  <script src="scene.js?v=10" defer></script>
+  <script src="scene.js?v=11" defer></script>
 </head>
 <body>
   <div class="scene" aria-hidden="true">
@@ -81,6 +81,10 @@
       </div>
 
       <p id="player-status" class="player-status" role="status"></p>
+      <details class="love-note" id="love-note">
+        <summary lang="ja-Latn">Kimi ga dareka to aruku ima mo, tonari no seki de ienakatta omoi o, oshibana no yō ni mune no oku ni shimatte iru.</summary>
+        <p class="love-note-translation" lang="pt-BR">Mesmo agora que você caminha com outra pessoa, guardo no fundo do peito, como uma flor prensada, o amor que nunca consegui te confessar quando sentava ao seu lado.</p>
+      </details>
       <audio id="playlist-audio" preload="none"></audio>
     </section>
     <button class="motion icon-button" id="motion" type="button" aria-label="背景のアニメーションを一時停止" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-motion"/></svg></button>

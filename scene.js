@@ -6,6 +6,7 @@
   const playlist = document.getElementById('playlist');
   const heading = document.getElementById('playlist-heading');
   const back = document.getElementById('back');
+  const loveNote = document.getElementById('love-note');
   const video = document.getElementById('embrace');
   const motionButton = document.getElementById('motion');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -239,10 +240,21 @@
 
   back.addEventListener('click', () => {
     window.dispatchEvent(new Event('xatspace:close-player'));
+    if (loveNote) loveNote.open = false;
     playlist.hidden = true;
     intro.hidden = false;
     body.dataset.view = 'intro';
     entry.focus();
+  });
+
+  loveNote?.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'mouse') loveNote.open = true;
+  });
+  loveNote?.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse') loveNote.open = false;
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && loveNote?.open) loveNote.open = false;
   });
 
   motionButton.addEventListener('click', () => setMotion(!motionPaused));
