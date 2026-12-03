@@ -10,24 +10,100 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = document.getElementById('petals');
   const context = canvas.getContext('2d');
-  const petals = [];
+  const layers = [
+    { kind: 'mote', count: 11, density: 175, depth: 0 },
+    { kind: 'petal', count: 7, density: 260, depth: 0.18 },
+    { kind: 'petal', count: 5, density: 210, depth: 0.53 },
+    { kind: 'petal', count: 3, density: 365, depth: 1 },
+  ];
+  const colors = [
+    ['#fff2dd', '#f5b6aa', '#ad4e71'],
+    ['#ffe8ec', '#f3a2bf', '#a44070'],
+    ['#f8e8ff', '#d9a9e2', '#86598e'],
+  ];
+  const petalSprites = context ? colors.map(makePetalSprite) : [];
+  const moteSprites = context ? [makeMoteSprite('255, 199, 146'), makeMoteSprite('243, 171, 225')] : [];
+  const particles = layers.map(() => []);
   let width = 0;
   let height = 0;
   let frame = 0;
   let previousTime = 0;
   let motionPaused = reducedMotion.matches;
 
-  function makeParticle(glint) {
+  function makeSprite() {
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = 96;
+    return sprite;
+  }
+
+  function makePetalSprite([light, middle, dark]) {
+    const sprite = makeSprite();
+    const paint = sprite.getContext('2d');
+    const pigment = paint.createLinearGradient(24, 21, 67, 79);
+    pigment.addColorStop(0, light);
+    pigment.addColorStop(0.53, middle);
+    pigment.addColorStop(1, dark);
+
+    // A single sakura petal has a shallow notch and a tapered base.
+    paint.beginPath();
+    paint.moveTo(50, 81);
+    paint.bezierCurveTo(36, 73, 18, 54, 20, 35);
+    paint.bezierCurveTo(22, 21, 34, 14, 43, 19);
+    paint.bezierCurveTo(46, 21, 45, 26, 48, 28);
+    paint.bezierCurveTo(54, 17, 64, 17, 72, 24);
+    paint.bezierCurveTo(86, 39, 71, 68, 50, 81);
+    paint.closePath();
+    paint.shadowColor = 'rgb(54 12 48 / 55%)';
+    paint.shadowBlur = 9;
+    paint.shadowOffsetY = 4;
+    paint.fillStyle = pigment;
+    paint.fill();
+    paint.shadowColor = 'transparent';
+    paint.strokeStyle = 'rgb(86 36 69 / 40%)';
+    paint.lineWidth = 2;
+    paint.stroke();
+
+    paint.beginPath();
+    paint.moveTo(49, 73);
+    paint.quadraticCurveTo(40, 50, 48, 35);
+    paint.moveTo(47, 65);
+    paint.quadraticCurveTo(41, 51, 33, 45);
+    paint.strokeStyle = 'rgb(255 239 241 / 54%)';
+    paint.lineWidth = 2.2;
+    paint.lineCap = 'round';
+    paint.stroke();
+    return sprite;
+  }
+
+  function makeMoteSprite(color) {
+    const sprite = makeSprite();
+    const paint = sprite.getContext('2d');
+    const glow = paint.createRadialGradient(48, 48, 0, 48, 48, 45);
+    glow.addColorStop(0, 'rgb(255 248 226 / 100%)');
+    glow.addColorStop(0.18, `rgba(${color}, 0.93)`);
+    glow.addColorStop(0.41, `rgba(${color}, 0.27)`);
+    glow.addColorStop(1, `rgba(${color}, 0)`);
+    paint.fillStyle = glow;
+    paint.fillRect(0, 0, 96, 96);
+    return sprite;
+  }
+
+  function makeParticle(layer, index) {
+    const { depth, kind } = layer;
+    const mote = kind === 'mote';
     return {
-      x: Math.random(),
-      y: Math.random(),
-      size: glint ? 0.45 + Math.random() * 1.55 : 2.5 + Math.random() * 5.3,
-      opacity: 0.24 + Math.random() * 0.52,
+      x: (0.21 + index * 0.618 + depth * 0.18) % 1,
+      y: (0.36 + index * 0.414 + depth * 0.34) % 1,
+      size: mote ? 7 + Math.random() * 13 : 10 + depth * 23 + Math.random() * 10,
+      opacity: mote ? 0.35 + Math.random() * 0.37 : 0.49 + depth * 0.27 + Math.random() * 0.18,
       phase: Math.random() * Math.PI * 2,
       rotation: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 0.9,
-      speed: glint ? -9 - Math.random() * 10 : 14 + Math.random() * 34,
-      glint,
+      spin: (index % 2 ? 1 : -1) * (0.3 + Math.random() * 0.8),
+      drift: mote ? 7 + Math.random() * 16 : 18 + depth * 67 + Math.random() * 27,
+      fall: mote ? -4 - Math.random() * 6 : 10 + depth * 20 + Math.random() * 14,
+      depth,
+      mote,
+      sprite: mote ? moteSprites[index % moteSprites.length] : petalSprites[index % petalSprites.length],
     };
   }
 
@@ -39,53 +115,49 @@
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
     context.setTransform(density, 0, 0, density, 0, 0);
-    const count = Math.round(Math.min(74, Math.max(29, width / 19)));
-    petals.length = Math.min(petals.length, count);
-    while (petals.length < count) petals.push(makeParticle(petals.length % 5 < 2));
+    layers.forEach((layer, index) => {
+      const group = particles[index];
+      const count = layer.count + Math.round(Math.min(width, 1600) / layer.density);
+      group.length = Math.min(group.length, count);
+      while (group.length < count) group.push(makeParticle(layer, group.length));
+    });
     draw(0);
   }
 
-  function drawPetal(size, angle) {
-    const flip = 0.25 + 0.75 * Math.abs(Math.cos(angle));
-    context.scale(flip, 1);
-    context.beginPath();
-    context.moveTo(0, size * 0.92);
-    context.bezierCurveTo(-size * 0.8, size * 0.46, -size * 0.8, -size * 0.54, -size * 0.23, -size * 0.74);
-    context.quadraticCurveTo(-size * 0.06, -size * 0.72, 0, -size * 0.54);
-    context.quadraticCurveTo(size * 0.13, -size * 0.78, size * 0.34, -size * 0.71);
-    context.bezierCurveTo(size * 0.86, -size * 0.45, size * 0.58, size * 0.47, 0, size * 0.92);
-    context.fillStyle = '#ffd1da';
-    context.fill();
+  function drawParticle(particle, delta, scale) {
+    particle.phase += delta * (0.85 + particle.depth * 0.95);
+    particle.rotation += delta * particle.spin;
+    const gust = Math.sin(particle.phase);
+    const size = particle.size * scale;
+    const paddingX = size / width;
+    const paddingY = size / height;
+    particle.x -= delta * (particle.drift + gust * 11) * scale / width;
+    particle.y += delta * (particle.fall + gust * 10) * scale / height;
+    if (particle.x < -paddingX) particle.x += 1 + paddingX * 2;
+    if (particle.x > 1 + paddingX) particle.x -= 1 + paddingX * 2;
+    if (particle.y > 1 + paddingY) particle.y -= 1 + paddingY * 2;
+    if (particle.y < -paddingY) particle.y += 1 + paddingY * 2;
+
+    context.save();
+    context.translate(particle.x * width, particle.y * height);
+    if (particle.mote) {
+      context.globalAlpha = particle.opacity * (0.72 + gust * 0.28);
+    } else {
+      const flip = 0.28 + 0.72 * Math.abs(Math.cos(particle.phase * 1.28));
+      context.rotate(particle.rotation + gust * 0.26);
+      context.scale(flip, 1);
+      context.globalAlpha = particle.opacity * (0.72 + flip * 0.28);
+    }
+    context.drawImage(particle.sprite, -size * 0.5, -size * 0.5, size, size);
+    context.restore();
   }
 
   function draw(delta) {
     if (!context || !width || !height) return;
     context.clearRect(0, 0, width, height);
-    for (const petal of petals) {
-      petal.phase += delta * 0.83;
-      petal.rotation += delta * petal.spin;
-      petal.x += delta * (7 + Math.sin(petal.phase) * 17) / width;
-      petal.y += delta * petal.speed / height;
-      if (petal.y > 1.04) petal.y = -0.04;
-      if (petal.y < -0.04) petal.y = 1.04;
-      if (petal.x > 1.04) petal.x = -0.04;
-      if (petal.x < -0.04) petal.x = 1.04;
-
-      context.save();
-      context.translate(petal.x * width, petal.y * height);
-      context.rotate(petal.rotation);
-      context.globalAlpha = petal.opacity * (petal.glint ? 0.72 + Math.sin(petal.phase) * 0.28 : 1);
-      if (petal.glint) {
-        context.shadowColor = '#ffcf9b';
-        context.shadowBlur = 7;
-        context.fillStyle = '#ffe3b3';
-        context.beginPath();
-        context.arc(0, 0, petal.size, 0, Math.PI * 2);
-        context.fill();
-      } else {
-        drawPetal(petal.size, petal.phase);
-      }
-      context.restore();
+    const scale = Math.min(1, Math.max(0.72, width / 800));
+    for (const group of particles) {
+      for (const particle of group) drawParticle(particle, delta, scale);
     }
   }
 

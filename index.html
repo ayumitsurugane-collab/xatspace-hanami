@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#211221">
   <title>Hanami · xatspace</title>
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="stylesheet" href="style.css?v=3">
-  <script src="playlist.js?v=3" defer></script>
-  <script src="player.js?v=3" defer></script>
-  <script src="scene.js?v=3" defer></script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script src="playlist.js?v=4" defer></script>
+  <script src="player.js?v=4" defer></script>
+  <script src="scene.js?v=4" defer></script>
 </head>
 <body>
   <div class="scene" aria-hidden="true">
@@ -21,7 +21,6 @@
   </div>
 
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M3 12h17m-6-6 6 6-6 6"/></symbol>
     <symbol id="icon-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
     <symbol id="icon-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor" stroke="none"/></symbol>
@@ -31,47 +30,53 @@
     <symbol id="icon-motion" viewBox="0 0 24 24"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M4.9 4.9l3.5 3.5m7.2 7.2 3.5 3.5m0-14.2-3.5 3.5m-7.2 7.2-3.5 3.5"/></symbol>
     <symbol id="icon-external" viewBox="0 0 24 24"><path d="M8 16 17 7M8 7h9v9"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l4 3V6L7 9zm12 .5a4 4 0 0 1 0 5m3-7a7 7 0 0 1 0 9"/></symbol>
+    <symbol id="icon-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l4 3V6L7 9zm12 1 4 4m0-4-4 4"/></symbol>
   </svg>
 
   <button class="motion icon-button" id="motion" type="button" aria-label="Pausar animação do fundo" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-motion"/></svg></button>
 
   <main class="layout">
-    <section class="intro" id="intro" aria-labelledby="title">
-      <div class="title-mark" lang="ja">花見</div>
-      <h1 id="title">Hanami</h1>
-      <button class="enter" id="enter" type="button">
-        Entrar <svg aria-hidden="true"><use href="#icon-arrow"/></svg>
-      </button>
+    <section class="intro" id="intro" aria-label="Abertura do Hanami">
+      <button class="enter" id="enter" type="button">Iniciar</button>
     </section>
 
     <section class="playlist" id="playlist" aria-labelledby="playlist-heading" hidden>
-      <header class="playlist-header">
-        <h2 id="playlist-heading" tabindex="-1">Playlist</h2>
-        <button class="back" id="back" type="button"><svg aria-hidden="true"><use href="#icon-left"/></svg> Voltar</button>
-      </header>
+      <button class="back" id="back" type="button"><svg aria-hidden="true"><use href="#icon-left"/></svg> Voltar</button>
+      <h1 id="playlist-heading" tabindex="-1"><span lang="ja">花見</span> <span>Hanami</span></h1>
 
       <div id="empty-playlist" class="empty-playlist">
         <p>Suas músicas aparecem aqui.</p>
       </div>
 
-      <div class="player-controls" id="player-controls" hidden>
-        <div class="cover-state" id="cover-state" aria-hidden="true">
-          <img id="track-art" alt="" hidden>
+      <div id="player-controls" class="player-controls" hidden>
+        <div class="carousel">
+          <button class="carousel-arrow icon-button" id="carousel-prev" type="button" aria-label="Capa anterior"><svg aria-hidden="true"><use href="#icon-left"/></svg></button>
+          <div id="track-list" class="track-list" aria-label="Capas das faixas" hidden></div>
+          <button class="carousel-arrow icon-button" id="carousel-next" type="button" aria-label="Próxima capa"><svg aria-hidden="true"><use href="#icon-right"/></svg></button>
         </div>
 
-        <div class="cover-info">
-          <div class="now-playing" aria-live="polite" aria-atomic="true">
-            <h3 id="track-title"></h3>
-            <p id="track-artist"></p>
-          </div>
+        <div class="mini-player" aria-label="Tocador">
           <div class="player-transport">
             <button class="icon-button" id="previous" type="button" aria-label="Faixa anterior"><svg aria-hidden="true"><use href="#icon-previous"/></svg></button>
             <button class="icon-button play-toggle" id="play" type="button" aria-label="Reproduzir"><svg class="play-icon" aria-hidden="true"><use href="#icon-play"/></svg><svg class="pause-icon" aria-hidden="true"><use href="#icon-pause"/></svg></button>
-            <a class="icon-button play-toggle" id="play-external" target="_blank" rel="noopener" aria-label="Reproduzir no YouTube em nova guia" hidden><svg aria-hidden="true"><use href="#icon-play"/></svg> YouTube</a>
+            <a class="icon-button play-toggle" id="play-external" target="_blank" rel="noopener" aria-label="Reproduzir no YouTube em nova guia" hidden><svg aria-hidden="true"><use href="#icon-external"/></svg></a>
             <button class="icon-button" id="next" type="button" aria-label="Próxima faixa"><svg aria-hidden="true"><use href="#icon-next"/></svg></button>
           </div>
-          <a class="watch-link" id="open-youtube" target="_blank" rel="noopener" aria-label="Abrir faixa no YouTube em nova guia">YouTube <svg aria-hidden="true"><use href="#icon-external"/></svg></a>
+          <div class="now-playing">
+            <div class="mini-cover"><img id="mini-art" alt="" hidden></div>
+            <div class="now-playing-labels" aria-live="polite" aria-atomic="true">
+              <span id="track-artist"></span>
+              <span id="track-title"></span>
+              <input id="progress" type="range" min="0" max="100" step="0.1" value="0" aria-label="Posição da faixa" disabled>
+            </div>
+          </div>
+          <div class="player-volume">
+            <button class="icon-button" id="mute" type="button" aria-label="Silenciar"><svg class="sound-icon" aria-hidden="true"><use href="#icon-sound"/></svg><svg class="mute-icon" aria-hidden="true"><use href="#icon-mute"/></svg></button>
+            <input id="volume" type="range" min="0" max="100" step="1" value="75" aria-label="Volume">
+          </div>
         </div>
+        <a class="watch-link" id="open-youtube" target="_blank" rel="noopener" aria-label="Abrir faixa no YouTube em nova guia">YouTube <svg aria-hidden="true"><use href="#icon-external"/></svg></a>
       </div>
 
       <div class="video-panel" id="video-panel" hidden>
@@ -79,7 +84,6 @@
         <div id="youtube-player" class="youtube-player"></div>
       </div>
       <p id="player-status" class="player-status" role="status"></p>
-      <div id="track-list" class="track-list" aria-label="Faixas" hidden></div>
     </section>
   </main>
 </body>
