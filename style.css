@@ -50,11 +50,14 @@ button svg, a svg {
 body[data-view='playlist'] .scene-color { background-color: rgb(45 28 83 / .12); }
 
 .layout {
+  --utility-size: 2.75rem;
+  --utility-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  --utility-space: calc(var(--utility-bottom) + var(--utility-size) + .65rem);
   display: grid;
   place-items: center;
   min-height: 100vh;
   min-height: 100svh;
-  padding: 3.1rem .7rem;
+  padding: 3.1rem .7rem var(--utility-space);
   position: relative;
   overflow-x: clip;
 }
@@ -92,18 +95,18 @@ body[data-view='playlist'] .scene-color { background-color: rgb(45 28 83 / .12);
   text-decoration: none;
 }
 .motion, .back {
-  position: fixed;
+  position: absolute;
   z-index: 5;
-  top: max(1rem, env(safe-area-inset-top));
-  height: 2.25rem;
+  bottom: var(--utility-bottom);
+  height: var(--utility-size);
   border: 1px solid var(--glass-line);
-  background: rgb(31 25 61 / .2);
+  background: rgb(31 25 61 / .48);
   backdrop-filter: blur(8px);
 }
-.motion { right: 1rem; width: 2.25rem; }
+.motion { right: calc(1rem + env(safe-area-inset-right)); width: var(--utility-size); }
 .motion[aria-pressed='true'], .motion:hover, .back:hover { background: rgb(114 73 132 / .55); }
 .back {
-  left: 1rem;
+  left: calc(1rem + env(safe-area-inset-left));
   display: flex;
   align-items: center;
   gap: .22rem;
@@ -328,7 +331,7 @@ body[data-view='playlist'] .scene-color { background-color: rgb(45 28 83 / .12);
 }
 
 @media (max-height: 560px) {
-  .layout { padding-block: 3.35rem 1.5rem; }
+  .layout { padding-block-start: 3.35rem; }
   .carousel { --card: clamp(8.25rem, 37vh, 12rem); }
   .mini-player { --disc-size: clamp(6.7rem, 26vh, 8rem); }
 }

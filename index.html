@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#211221">
   <title>花見</title>
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
   <script src="playlist.js?v=7" defer></script>
   <script src="player.js?v=8" defer></script>
   <script src="scene.js?v=7" defer></script>
@@ -31,8 +31,6 @@
     <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l4 3V6L7 9zm12 .5a4 4 0 0 1 0 5m3-7a7 7 0 0 1 0 9"/></symbol>
     <symbol id="icon-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l4 3V6L7 9zm12 1 4 4m0-4-4 4"/></symbol>
   </svg>
-
-  <button class="motion icon-button" id="motion" type="button" aria-label="背景のアニメーションを一時停止" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-motion"/></svg></button>
 
   <main class="layout">
     <section class="intro" id="intro" aria-label="花見のオープニング">
@@ -84,6 +82,7 @@
       <p id="player-status" class="player-status" role="status"></p>
       <audio id="playlist-audio" preload="none"></audio>
     </section>
+    <button class="motion icon-button" id="motion" type="button" aria-label="背景のアニメーションを一時停止" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-motion"/></svg></button>
   </main>
 </body>
 </html>
