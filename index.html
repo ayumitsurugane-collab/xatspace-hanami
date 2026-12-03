@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#211221">
   <title>花見</title>
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="stylesheet" href="style.css?v=6">
-  <script src="playlist.js?v=6" defer></script>
-  <script src="player.js?v=6" defer></script>
-  <script src="scene.js?v=6" defer></script>
+  <link rel="stylesheet" href="style.css?v=7">
+  <script src="playlist.js?v=7" defer></script>
+  <script src="player.js?v=7" defer></script>
+  <script src="scene.js?v=7" defer></script>
 </head>
 <body>
   <div class="scene" aria-hidden="true">
@@ -28,8 +28,6 @@
     <symbol id="icon-previous" viewBox="0 0 24 24"><path d="M5 6v12m13-12L8 12l10 6Z"/></symbol>
     <symbol id="icon-next" viewBox="0 0 24 24"><path d="M19 6v12M6 6l10 6-10 6Z"/></symbol>
     <symbol id="icon-motion" viewBox="0 0 24 24"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M4.9 4.9l3.5 3.5m7.2 7.2 3.5 3.5m0-14.2-3.5 3.5m-7.2 7.2-3.5 3.5"/></symbol>
-    <symbol id="icon-external" viewBox="0 0 24 24"><path d="M8 16 17 7M8 7h9v9"/></symbol>
-    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l4 3V6L7 9zm12 .5a4 4 0 0 1 0 5m3-7a7 7 0 0 1 0 9"/></symbol>
     <symbol id="icon-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l4 3V6L7 9zm12 1 4 4m0-4-4 4"/></symbol>
   </svg>
@@ -43,24 +41,23 @@
 
     <section class="playlist" id="playlist" aria-labelledby="playlist-heading" hidden>
       <button class="back" id="back" type="button"><svg aria-hidden="true"><use href="#icon-left"/></svg> 戻る</button>
-      <h1 id="playlist-heading" tabindex="-1"><span lang="ja">花見</span></h1>
+      <h1 id="playlist-heading" tabindex="-1">花見</h1>
 
       <div id="empty-playlist" class="empty-playlist">
-        <p>曲が追加されると、ここに表示されます。</p>
+        <p>ここに曲が表示されます。</p>
       </div>
 
       <div id="player-controls" class="player-controls" hidden>
         <div class="carousel">
           <button class="carousel-arrow icon-button" id="carousel-prev" type="button" aria-label="前のジャケット"><svg aria-hidden="true"><use href="#icon-left"/></svg></button>
-          <div id="track-list" class="track-list" aria-label="曲のジャケット一覧" hidden></div>
+          <div id="track-list" class="track-list" aria-label="曲のジャケット" hidden></div>
           <button class="carousel-arrow icon-button" id="carousel-next" type="button" aria-label="次のジャケット"><svg aria-hidden="true"><use href="#icon-right"/></svg></button>
         </div>
 
-        <div class="mini-player" aria-label="音楽プレーヤー">
+        <div class="mini-player" role="group" aria-label="音楽プレーヤー">
           <div class="player-transport">
             <button class="icon-button" id="previous" type="button" aria-label="前の曲"><svg aria-hidden="true"><use href="#icon-previous"/></svg></button>
             <button class="icon-button play-toggle" id="play" type="button" aria-label="再生"><svg class="play-icon" aria-hidden="true"><use href="#icon-play"/></svg><svg class="pause-icon" aria-hidden="true"><use href="#icon-pause"/></svg></button>
-            <a class="icon-button play-toggle" id="play-external" target="_blank" rel="noopener" aria-label="YouTubeで開く（新しいタブ）" hidden><svg aria-hidden="true"><use href="#icon-external"/></svg></a>
             <button class="icon-button" id="next" type="button" aria-label="次の曲"><svg aria-hidden="true"><use href="#icon-next"/></svg></button>
           </div>
           <div class="now-playing">
@@ -72,18 +69,14 @@
             </div>
           </div>
           <div class="player-volume">
-            <button class="icon-button" id="mute" type="button" aria-label="ミュート"><svg class="sound-icon" aria-hidden="true"><use href="#icon-sound"/></svg><svg class="mute-icon" aria-hidden="true"><use href="#icon-mute"/></svg></button>
+            <button class="icon-button" id="mute" type="button" aria-label="消音"><svg class="sound-icon" aria-hidden="true"><use href="#icon-sound"/></svg><svg class="mute-icon" aria-hidden="true"><use href="#icon-mute"/></svg></button>
             <input id="volume" type="range" min="0" max="100" step="1" value="75" aria-label="音量">
           </div>
         </div>
-        <a class="watch-link" id="open-youtube" target="_blank" rel="noopener" aria-label="YouTubeで開く（新しいタブ）">配信元 <svg aria-hidden="true"><use href="#icon-external"/></svg></a>
       </div>
 
-      <div class="video-panel" id="video-panel" hidden>
-        <button class="close-video" id="close-video" type="button"><svg aria-hidden="true"><use href="#icon-close"/></svg> 動画を閉じる</button>
-        <div id="youtube-player" class="youtube-player"></div>
-      </div>
       <p id="player-status" class="player-status" role="status"></p>
+      <audio id="playlist-audio" preload="none"></audio>
     </section>
   </main>
 </body>

@@ -185,6 +185,7 @@
     intro.hidden = true;
     playlist.hidden = false;
     body.dataset.view = 'playlist';
+    window.dispatchEvent(new Event('xatspace:start-player'));
     heading.focus();
   });
 

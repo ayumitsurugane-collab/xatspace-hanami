@@ -2,8 +2,7 @@
   'use strict';
 
   const byId = (id) => document.getElementById(id);
-  const videoIdFormat = /^[\w-]{11}$/;
-  const tracks = (window.xatPlaylist || []).filter((track) => track?.title && videoIdFormat.test(track.videoId));
+  const tracks = (window.xatPlaylist || []).filter((track) => track?.title);
   if (!tracks.length) return;
 
   const controls = byId('player-controls');
@@ -11,12 +10,8 @@
   const art = byId('mini-art');
   const title = byId('track-title');
   const artist = byId('track-artist');
-  const panel = byId('video-panel');
-  const mount = byId('youtube-player');
-  const externalLink = byId('open-youtube');
-  const close = byId('close-video');
+  const audio = byId('playlist-audio');
   const play = byId('play');
-  const playExternal = byId('play-external');
   const progress = byId('progress');
   const volume = byId('volume');
   const mute = byId('mute');
@@ -24,40 +19,11 @@
   const navigation = [['previous', -1], ['next', 1], ['carousel-prev', -1], ['carousel-next', 1]]
     .map(([id, offset]) => [byId(id), offset]);
   let selectedIndex = 0;
-  let activeVideo;
-  let playerApi;
-  let volumeLevel = volume.valueAsNumber;
-  let muted = false;
+  let selectedSource = '';
+  let wantsPlayback = false;
+  let playRequest = 0;
   let seekDuration = 0;
   let scrubbing = false;
-  let holdProgressUntil = 0;
-
-  function loadYouTubeApi() {
-    if (typeof window.YT?.Player === 'function') return Promise.resolve(window.YT);
-    if (!playerApi) {
-      playerApi = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = 'https://www.youtube.com/iframe_api';
-        script.async = true;
-        const timeout = window.setTimeout(fail, 12000);
-
-        function fail() {
-          window.clearTimeout(timeout);
-          script.remove();
-          reject(new Error('YouTubeプレーヤーAPIを利用できません。'));
-        }
-
-        window.onYouTubeIframeAPIReady = () => {
-          window.clearTimeout(timeout);
-          resolve(window.YT);
-        };
-        script.addEventListener('error', fail, { once: true });
-        document.head.append(script);
-      });
-      playerApi.catch(() => { playerApi = undefined; });
-    }
-    return playerApi;
-  }
 
   function setPlaybackButton(playing) {
     play.dataset.playing = String(playing);
@@ -72,163 +38,58 @@
   function updateProgress(percent) {
     progress.value = percent;
     progress.style.setProperty('--progress', `${percent}%`);
-    progress.setAttribute('aria-valuetext', `${formatTime(percent * seekDuration / 100)}／${formatTime(seekDuration)}`);
+    progress.setAttribute('aria-valuetext', `${formatTime(percent * seekDuration / 100)} ／ ${formatTime(seekDuration)}`);
   }
 
   function updateVolume() {
-    const isSilent = muted || volumeLevel === 0;
-    volume.value = volumeLevel;
-    volume.style.setProperty('--progress', `${volumeLevel}%`);
+    const level = Math.round(audio.volume * 100);
+    const isSilent = audio.muted || level === 0;
+    volume.value = level;
+    volume.style.setProperty('--progress', `${level}%`);
     mute.dataset.muted = String(isSilent);
-    mute.setAttribute('aria-label', isSilent ? 'ミュート解除' : 'ミュート');
+    mute.setAttribute('aria-label', isSilent ? '消音を解除' : '消音');
   }
 
-  function applyVolume() {
-    updateVolume();
-    if (!activeVideo?.ready) return;
-    const player = activeVideo.player;
-    player.setVolume(volumeLevel);
-    if (muted) player.mute();
-    else player.unMute();
-  }
-
-  function syncPlayerControls(video) {
-    if (video !== activeVideo || !video.ready) return;
-    const player = video.player;
-    const duration = player.getDuration();
-    const time = player.getCurrentTime();
-    seekDuration = Number.isFinite(duration) ? duration : 0;
-    progress.disabled = seekDuration <= 0;
-    if (!scrubbing && Date.now() >= holdProgressUntil) {
-      const percent = seekDuration && Number.isFinite(time) ? Math.min(100, time / seekDuration * 100) : 0;
+  function syncProgress() {
+    const duration = audio.duration;
+    seekDuration = selectedSource && !audio.error && Number.isFinite(duration) && duration > 0 ? duration : 0;
+    progress.disabled = seekDuration === 0;
+    if (!scrubbing) {
+      const percent = seekDuration ? Math.min(100, audio.currentTime / seekDuration * 100) : 0;
       updateProgress(percent);
     }
-    const playerVolume = player.getVolume();
-    if (Number.isFinite(playerVolume)) volumeLevel = playerVolume;
-    muted = player.isMuted();
-    updateVolume();
   }
 
-  function destroyVideo() {
-    const previous = activeVideo;
-    activeVideo = undefined;
-    previous?.observer?.disconnect();
-    window.clearTimeout(previous?.loadTimeout);
-    window.clearInterval(previous?.syncControls);
-    previous?.player?.destroy();
-    mount.replaceChildren();
+  function syncPlayback() {
+    setPlaybackButton(Boolean(selectedSource) && !audio.paused && !audio.ended && !audio.error);
+  }
+
+  function pausePlayback() {
+    ++playRequest;
+    wantsPlayback = false;
+    audio.pause();
     setPlaybackButton(false);
-    seekDuration = 0;
-    holdProgressUntil = 0;
-    scrubbing = false;
-    progress.disabled = true;
-    updateProgress(0);
+    if (selectedSource && !audio.error) status.textContent = '';
   }
 
-  function closeVideo() {
-    destroyVideo();
-    panel.hidden = true;
-    status.textContent = '';
-  }
-
-  function playWhenVisible(video) {
-    if (video !== activeVideo || !video.ready || !video.onScreen || video.requested || document.hidden) return;
-    video.requested = true;
-    video.player.playVideo();
-  }
-
-  function updatePlayerState(video, state, YT) {
-    if (video !== activeVideo) return;
-    setPlaybackButton(state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING);
-    if (state === YT.PlayerState.PLAYING) status.textContent = '';
-    if (state === YT.PlayerState.ENDED) {
-      if (selectedIndex < tracks.length - 1) selectTrack(selectedIndex + 1, true);
-      else closeVideo();
-    }
-  }
-
-  function createFrame(track) {
-    const frame = document.createElement('iframe');
-    const url = new URL(`https://www.youtube.com/embed/${track.videoId}`);
-    url.search = new URLSearchParams({ enablejsapi: '1', origin: window.location.origin, playsinline: '1', controls: '1', rel: '0', hl: 'ja' });
-    frame.id = 'youtube-frame';
-    frame.title = `${track.title}（YouTube）`;
-    frame.width = '480';
-    frame.height = '270';
-    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    frame.allowFullscreen = true;
-    frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    frame.src = url.href;
-    return frame;
-  }
-
-  async function openVideo(track, scrollToVideo = false) {
-    const focusWasInPlayer = document.activeElement === play || document.activeElement === activeVideo?.frame;
-    destroyVideo();
-    if (!/^https?:$/.test(window.location.protocol)) {
-      status.textContent = 'YouTubeで曲を開くか、サーバー経由のプレビューで再生してください。';
-      return;
-    }
-
-    const frame = createFrame(track);
-    const video = { frame, ready: false, onScreen: false, requested: false };
-    activeVideo = video;
-    panel.hidden = false;
-    mount.replaceChildren(frame);
-    status.textContent = '動画を読み込み中…';
-    if (focusWasInPlayer) close.focus({ preventScroll: true });
-    if (scrollToVideo) frame.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    if (typeof IntersectionObserver === 'function') {
-      video.observer = new IntersectionObserver(([entry]) => {
-        video.onScreen = entry.intersectionRatio >= 0.51;
-        playWhenVisible(video);
-      }, { threshold: 0.51 });
-      video.observer.observe(frame);
-    }
-    video.loadTimeout = window.setTimeout(() => {
-      if (video === activeVideo && !video.ready) status.textContent = '動画が表示されない場合は、YouTubeで開いてください。';
-    }, 12000);
-
+  async function startPlayback() {
+    wantsPlayback = true;
+    if (!selectedSource || (!audio.paused && !audio.ended && !audio.error)) return;
+    const request = ++playRequest;
+    status.textContent = '曲を読み込み中…';
+    if (audio.error) audio.load();
     try {
-      const YT = await loadYouTubeApi();
-      if (video !== activeVideo) return;
-      video.player = new YT.Player(frame.id, {
-        events: {
-          onReady(event) {
-            if (video !== activeVideo) return;
-            window.clearTimeout(video.loadTimeout);
-            video.player = event.target;
-            video.ready = true;
-            status.textContent = '';
-            applyVolume();
-            video.syncControls = window.setInterval(() => syncPlayerControls(video), 500);
-            playWhenVisible(video);
-          },
-          onStateChange(event) { updatePlayerState(video, event.data, YT); },
-          onAutoplayBlocked() {
-            if (video === activeVideo) {
-              setPlaybackButton(false);
-              status.textContent = '動画内の再生ボタンを押してください。';
-            }
-          },
-          onError(event) {
-            if (video !== activeVideo) return;
-            window.clearTimeout(video.loadTimeout);
-            window.clearInterval(video.syncControls);
-            video.requested = true;
-            setPlaybackButton(false);
-            progress.disabled = true;
-            status.textContent = [101, 150].includes(event.data)
-              ? 'この動画はYouTubeでのみ再生できます。'
-              : 'このページでは動画を再生できません。YouTubeで開いてください。';
-          },
-        },
-      });
-    } catch {
-      if (video === activeVideo) {
-        window.clearTimeout(video.loadTimeout);
-        status.textContent = '動画内の再生ボタンを押すか、YouTubeで開いてください。';
-      }
+      await audio.play();
+      if (request !== playRequest) return;
+      status.textContent = '';
+      syncPlayback();
+    } catch (error) {
+      if (request !== playRequest) return;
+      pausePlayback();
+      if (error.name === 'AbortError') return;
+      status.textContent = error.name === 'NotAllowedError'
+        ? 'ブラウザーで再生がブロックされました。'
+        : '曲を再生できませんでした。もう一度お試しください。';
     }
   }
 
@@ -251,24 +112,28 @@
     }
   }
 
-  function selectTrack(index, keepVideoOpen = false) {
+  function selectTrack(index) {
     if (index < 0 || index >= tracks.length) return;
+    ++playRequest;
+    audio.pause();
     selectedIndex = index;
     const track = tracks[selectedIndex];
-    const watchId = videoIdFormat.test(track.watchId) ? track.watchId : track.videoId;
-    const watchUrl = `https://www.youtube.com/watch?v=${watchId}`;
+    const hadSource = Boolean(selectedSource);
+    selectedSource = typeof track.src === 'string' ? track.src.trim() : '';
+    if (selectedSource) audio.src = selectedSource;
+    else audio.removeAttribute('src');
+    if (selectedSource || hadSource) audio.load();
+
     title.textContent = track.title;
     artist.textContent = track.artist || '';
-    externalLink.href = watchUrl;
-    playExternal.href = watchUrl;
-    externalLink.hidden = Boolean(track.externalOnly);
-    play.hidden = Boolean(track.externalOnly);
-    playExternal.hidden = !track.externalOnly;
-    volume.disabled = Boolean(track.externalOnly);
-    mute.disabled = Boolean(track.externalOnly);
     showArtwork(art, track);
-    if (track.externalOnly) closeVideo();
-    status.textContent = '';
+    play.disabled = !selectedSource;
+    setPlaybackButton(false);
+    seekDuration = 0;
+    scrubbing = false;
+    progress.disabled = true;
+    updateProgress(0);
+    status.textContent = selectedSource ? '' : '音源がまだ追加されていません。';
     for (const [cardIndex, card] of cards.entries()) {
       const offset = cardIndex - selectedIndex;
       const distance = Math.abs(offset);
@@ -284,7 +149,7 @@
       const destination = selectedIndex + offset;
       control.disabled = destination < 0 || destination >= tracks.length;
     }
-    if (keepVideoOpen && !track.externalOnly) void openVideo(track);
+    if (wantsPlayback && selectedSource) void startPlayback();
   }
 
   function createCard(track, index) {
@@ -311,12 +176,12 @@
     caption.append(name, performer);
     button.append(artwork, caption);
     button.addEventListener('click', () => {
-      if (selectedIndex !== index) selectTrack(index, !panel.hidden);
+      if (selectedIndex !== index) selectTrack(index);
     });
     button.addEventListener('keydown', (event) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
-      selectTrack(selectedIndex + (event.key === 'ArrowLeft' ? -1 : 1), !panel.hidden);
+      selectTrack(selectedIndex + (event.key === 'ArrowLeft' ? -1 : 1));
       cards[selectedIndex].focus({ preventScroll: true });
     });
     return button;
@@ -329,7 +194,7 @@
   controls.hidden = false;
 
   for (const [control, offset] of navigation) {
-    control.addEventListener('click', () => selectTrack(selectedIndex + offset, !panel.hidden));
+    control.addEventListener('click', () => selectTrack(selectedIndex + offset));
   }
 
   let touchStart;
@@ -343,7 +208,7 @@
     touchStart = undefined;
     if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
     if (event.cancelable) event.preventDefault();
-    selectTrack(selectedIndex + (dx < 0 ? 1 : -1), !panel.hidden);
+    selectTrack(selectedIndex + (dx < 0 ? 1 : -1));
   });
 
   progress.addEventListener('input', () => {
@@ -352,43 +217,58 @@
   });
   progress.addEventListener('change', () => {
     scrubbing = false;
-    if (activeVideo?.ready && seekDuration > 0) {
-      holdProgressUntil = Date.now() + 800;
-      activeVideo.player.seekTo(progress.valueAsNumber * seekDuration / 100, true);
+    if (seekDuration > 0) {
+      audio.currentTime = progress.valueAsNumber * seekDuration / 100;
+      syncProgress();
     }
   });
   for (const event of ['blur', 'pointercancel']) {
     progress.addEventListener(event, () => { scrubbing = false; });
   }
   volume.addEventListener('input', () => {
-    volumeLevel = volume.valueAsNumber;
-    muted = false;
-    applyVolume();
+    audio.volume = volume.valueAsNumber / 100;
+    audio.muted = false;
+    updateVolume();
   });
   mute.addEventListener('click', () => {
-    if (volumeLevel === 0) {
-      volumeLevel = 75;
-      muted = false;
-    } else muted = !muted;
-    applyVolume();
+    if (audio.volume === 0) {
+      audio.volume = 0.75;
+      audio.muted = false;
+    } else audio.muted = !audio.muted;
+    updateVolume();
   });
   play.addEventListener('click', () => {
-    if (!activeVideo) void openVideo(tracks[selectedIndex], true);
-    else if (!activeVideo.ready) activeVideo.frame.focus();
-    else if (play.dataset.playing === 'true') activeVideo.player.pauseVideo();
-    else activeVideo.player.playVideo();
-  });
-  close.addEventListener('click', () => {
-    closeVideo();
-    play.focus({ preventScroll: true });
+    if (audio.paused || audio.ended) void startPlayback();
+    else pausePlayback();
   });
   art.addEventListener('error', useFallbackArtwork);
-  document.addEventListener('visibilitychange', () => {
-    if (activeVideo) playWhenVisible(activeVideo);
+  for (const event of ['loadedmetadata', 'durationchange', 'timeupdate', 'emptied']) {
+    audio.addEventListener(event, syncProgress);
+  }
+  for (const event of ['play', 'pause']) audio.addEventListener(event, syncPlayback);
+  audio.addEventListener('volumechange', updateVolume);
+  audio.addEventListener('waiting', () => {
+    if (wantsPlayback && selectedSource && !audio.paused) status.textContent = '曲を読み込み中…';
   });
-  window.addEventListener('xatspace:close-player', closeVideo);
-  window.addEventListener('pagehide', closeVideo);
+  audio.addEventListener('playing', () => {
+    if (wantsPlayback && selectedSource && !audio.paused) status.textContent = '';
+    syncPlayback();
+  });
+  audio.addEventListener('error', () => {
+    if (!selectedSource || !audio.error) return;
+    pausePlayback();
+    syncProgress();
+    status.textContent = '曲を読み込めませんでした。もう一度お試しください。';
+  });
+  audio.addEventListener('ended', () => {
+    if (!wantsPlayback || !selectedSource || !audio.ended) return;
+    if (selectedIndex < tracks.length - 1) selectTrack(selectedIndex + 1);
+    else pausePlayback();
+  });
+  window.addEventListener('xatspace:start-player', () => { void startPlayback(); });
+  window.addEventListener('xatspace:close-player', pausePlayback);
+  window.addEventListener('pagehide', pausePlayback);
+  audio.volume = volume.valueAsNumber / 100;
   updateVolume();
-  closeVideo();
   selectTrack(0);
 })();
