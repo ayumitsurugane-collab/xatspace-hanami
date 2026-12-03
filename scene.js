@@ -14,7 +14,11 @@
   const notePending = document.createElement('span');
   const noteTiming = { letter: 36, hold: 8000, rest: 3500, opening: 430 };
   const video = document.getElementById('embrace');
+  const scenePicker = document.getElementById('scene-picker');
+  const sceneMenu = document.getElementById('scene-menu');
+  const sceneOptions = sceneMenu.querySelectorAll('[data-scene]');
   const motionButton = document.getElementById('motion');
+  const motionLabel = document.getElementById('motion-label');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = document.getElementById('petals');
   const context = canvas.getContext('2d');
@@ -37,6 +41,7 @@
   let frame = 0;
   let previousTime = 0;
   let motionPaused = reducedMotion.matches;
+  let currentScene = sceneMenu.querySelector('[aria-pressed="true"]');
   let noteTimer = 0;
   let noteLength = 0;
 
@@ -274,6 +279,7 @@
   function setMotion(paused) {
     motionPaused = paused;
     showLoveNote();
+    motionLabel.textContent = paused ? '再開' : '停止';
     motionButton.setAttribute('aria-pressed', String(paused));
     motionButton.setAttribute('aria-label', paused ? '背景のアニメーションを再開' : '背景のアニメーションを一時停止');
     cancelAnimationFrame(frame);
@@ -286,9 +292,33 @@
     }
   }
 
+  function selectScene(option) {
+    if (option === currentScene) return;
+
+    currentScene.setAttribute('aria-pressed', 'false');
+    option.setAttribute('aria-pressed', 'true');
+    currentScene = option;
+
+    const name = option.dataset.scene;
+    const poster = option.querySelector('img').src;
+    const source = name === 'embrace' ? 'abraco-completo' : name;
+    video.pause();
+    video.parentElement.style.backgroundImage = `url("${poster}")`;
+    video.poster = poster;
+    video.src = `assets/${source}.mp4`;
+    if (!motionPaused) video.play().catch(() => {});
+  }
+
+  sceneOptions.forEach((option) => option.addEventListener('click', () => {
+    selectScene(option);
+    sceneMenu.hidePopover();
+    scenePicker.focus({ preventScroll: true });
+  }));
+
   entry.addEventListener('click', () => {
     intro.hidden = true;
     playlist.hidden = false;
+    back.hidden = false;
     body.dataset.view = 'playlist';
     window.dispatchEvent(new Event('xatspace:start-player'));
     heading.focus();
@@ -299,6 +329,7 @@
     window.dispatchEvent(new Event('xatspace:close-player'));
     loveNote.open = false;
     playlist.hidden = true;
+    back.hidden = true;
     showLoveNote();
     intro.hidden = false;
     body.dataset.view = 'intro';
