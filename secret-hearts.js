@@ -6,7 +6,7 @@
 
   const clue = document.getElementById('secret-clue');
   const clueKey = 'hanami-secret-clue-seen';
-  const clueDuration = 14_000;
+  const clueDuration = 25_000;
   const interactive = 'a[href], button, input, label, textarea, select, summary, [contenteditable], [role="button"], [role="slider"], #love-note, #scene-menu';
   const hearts = [];
 
