@@ -2,6 +2,7 @@
   const body = document.body;
   const intro = document.getElementById('intro');
   const avatarFrame = document.getElementById('intro-avatar');
+  const avatarRefreshInterval = 30_000;
   const entry = document.getElementById('enter');
   const playlist = document.getElementById('playlist');
   const heading = document.getElementById('playlist-heading');
@@ -42,6 +43,8 @@
   let previousTime = 0;
   let motionPaused = reducedMotion.matches;
   let currentScene = sceneMenu.querySelector('[aria-pressed="true"]');
+  let currentAvatar;
+  let avatarPending = false;
   let noteTimer = 0;
   let noteLength = 0;
 
@@ -68,6 +71,8 @@
   }
 
   async function loadProfilePhoto() {
+    if (intro.hidden || document.hidden || avatarPending) return;
+    avatarPending = true;
     const endpoint = new URL('https://xat.me/web_gear/chat/profile2.php');
     endpoint.search = new URLSearchParams({ n: 'TommyShelby', cb: String(Date.now()) });
 
@@ -79,14 +84,17 @@
       const sources = new Set([...avatarSources(profile.avatar2), ...avatarSources(profile.avatar)]);
 
       for (const source of sources) {
+        if (source === currentAvatar) return;
         const image = new Image(152, 152);
         image.alt = 'xatのプロフィール写真';
         image.referrerPolicy = 'no-referrer';
         image.src = source;
         try {
           await image.decode();
+          if (intro.hidden || document.hidden) return;
           avatarFrame.replaceChildren(image);
           avatarFrame.hidden = false;
+          currentAvatar = source;
           return;
         } catch {
           continue;
@@ -94,6 +102,8 @@
       }
     } catch {
       // The entry button stays available if the public profile is temporarily unreachable.
+    } finally {
+      avatarPending = false;
     }
   }
 
@@ -334,6 +344,7 @@
     intro.hidden = false;
     body.dataset.view = 'intro';
     entry.focus();
+    void loadProfilePhoto();
   });
 
   loveNote.addEventListener('pointerenter', (event) => {
@@ -357,6 +368,10 @@
   motionButton.addEventListener('click', () => setMotion(!motionPaused));
   reducedMotion.addEventListener('change', (event) => setMotion(event.matches));
   window.addEventListener('resize', resize);
+  window.addEventListener('focus', loadProfilePhoto);
+  window.addEventListener('pageshow', loadProfilePhoto);
+  document.addEventListener('visibilitychange', loadProfilePhoto);
+  window.setInterval(loadProfilePhoto, avatarRefreshInterval);
   resize();
   setMotion(motionPaused);
   void loadProfilePhoto();
