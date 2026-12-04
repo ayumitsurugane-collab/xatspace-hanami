@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#211221">
   <title>花見</title>
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=16">
   <script src="playlist.js?v=7" defer></script>
   <script src="player.js?v=8" defer></script>
   <script src="scene.js?v=14" defer></script>
+  <script src="secret-hearts.js?v=3" defer></script>
 </head>
 <body>
   <div class="scene" aria-hidden="true">
@@ -21,6 +22,11 @@
   </div>
 
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <clipPath id="secret-heart-shape" clipPathUnits="objectBoundingBox">
+        <path d="M.5 .955C.4 .879 .04 .63 .02 .374C-.003 .143 .167 .043 .3 .056C.391 .065 .456 .122 .5 .203C.544 .122 .609 .065 .7 .056C.833 .043 1.003 .143 .98 .374C.96 .63 .6 .879 .5 .955Z"/>
+      </clipPath>
+    </defs>
     <symbol id="icon-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
     <symbol id="icon-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor" stroke="none"/></symbol>
@@ -84,12 +90,31 @@
 
       <p id="player-status" class="player-status" role="status"></p>
       <details class="love-note" id="love-note">
-        <summary lang="ja-Latn"><span class="love-note-text">Jamile-chan, kimi ga ima no koibito to tsukiau mae kara, kimi o aishite ita. Ichiban tsutaetakatta koto na no ni, kimi ni wa zutto ienakatta. Kimi o hisoka ni aishite iru hito yori.</span></summary>
-        <p class="love-note-translation" lang="pt-BR">Jamile-chan, eu já te amava antes de você começar a namorar. Era o que eu mais queria te dizer. Nunca consegui. De alguém que te ama em segredo.</p>
+        <summary lang="ja-Latn"><span class="love-note-text">Jamile-chan, kimi ni “mata ne” to iu tabi ni, hontō wa “mō sukoshi dake issho ni itai” to iitakatta. Kimi o hisoka ni aishite iru hito yori.</span></summary>
+        <p class="love-note-translation" lang="pt-BR">Jamile-chan, toda vez que eu te dizia “até mais”, o que eu queria mesmo dizer era “fica mais um pouquinho comigo”. De alguém que te ama em segredo.</p>
       </details>
       <audio id="playlist-audio" preload="none"></audio>
     </section>
+
+    <div class="secret-hunt" lang="pt-BR">
+      <div class="secret-heart secret-heart--first">
+        <button type="button" class="secret-heart-marker" aria-label="Revelar a primeira foto escondida" aria-controls="secret-photo-1" aria-expanded="false"></button>
+        <div class="secret-heart-photo" id="secret-photo-1" hidden><img src="assets/segredo-1.webp" alt="Primeiro retrato escondido" loading="lazy"></div>
+      </div>
+      <div class="secret-heart secret-heart--middle">
+        <button type="button" class="secret-heart-marker" aria-label="Revelar a segunda foto escondida" aria-controls="secret-photo-2" aria-expanded="false"></button>
+        <div class="secret-heart-photo" id="secret-photo-2" hidden><img src="assets/segredo-2.webp" alt="Segundo retrato escondido" loading="lazy"></div>
+      </div>
+      <div class="secret-heart secret-heart--last">
+        <button type="button" class="secret-heart-marker" aria-label="Revelar a terceira foto escondida" aria-controls="secret-photo-3" aria-expanded="false"></button>
+        <div class="secret-heart-photo" id="secret-photo-3" hidden><img src="assets/segredo-3.webp" alt="Terceiro retrato escondido" loading="lazy"></div>
+      </div>
+    </div>
   </main>
+
+  <aside class="secret-clue" id="secret-clue" lang="pt-BR" aria-label="Pista das fotos escondidas" hidden>
+    <p>Aqui, nesse meu pequeno mundo, escondi algumas fotos dela. Nunca contei o quanto a amo. Meu coração é dela até meu último suspiro. Explore a página e você vai ver quem é, pra mim, a mulher mais linda do mundo.</p>
+  </aside>
 
   <div class="utility-bar" role="group" aria-label="画面の操作">
     <button class="utility-button" id="back" type="button" hidden><svg aria-hidden="true"><use href="#icon-left"/></svg>戻る</button>

@@ -237,6 +237,77 @@ body:has(.scene-menu:popover-open) #scene-picker {
   letter-spacing: .16em;
 }
 .playlist h1:focus { outline: 0; }
+.secret-clue {
+  position: fixed;
+  z-index: 9;
+  pointer-events: none;
+  inset-inline: 0;
+  inset-block-start: calc(5.25rem + env(safe-area-inset-top, 0px));
+  width: min(calc(100% - 1.4rem), 27rem);
+  margin-inline: auto;
+  padding: .85rem;
+  border: 1px solid rgb(255 221 243 / .26);
+  border-radius: .95rem;
+  background: linear-gradient(145deg, rgb(68 41 79 / .92), rgb(40 30 66 / .89));
+  box-shadow: 0 9px 28px rgb(14 8 34 / .2);
+}
+.secret-clue p { margin: 0; color: #fff1f7; font-size: .77rem; line-height: 1.55; }
+.secret-hunt { position: absolute; z-index: 8; inset: 0; pointer-events: none; }
+body:not([data-view='playlist']) .secret-hunt { display: none; }
+.secret-heart {
+  position: absolute;
+  width: clamp(3.8rem, 7.5vw, 5.5rem);
+  height: clamp(4rem, 10vh, 5.5rem);
+  pointer-events: none;
+}
+.secret-heart--first { inset-inline-start: clamp(.55rem, 10vw, 10rem); inset-block-start: 19%; }
+.secret-heart--middle { inset-inline-end: clamp(.55rem, 10vw, 10rem); inset-block-start: 43%; }
+.secret-heart--last { inset-inline-start: clamp(1rem, 13vw, 12rem); inset-block-start: 71%; }
+.secret-heart:has(.secret-heart-marker[aria-expanded='true']) { z-index: 8; }
+.secret-heart-marker {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: transparent;
+  pointer-events: none;
+}
+.secret-heart-photo {
+  position: absolute;
+  inset-block-start: -.35rem;
+  inset-inline-start: 0;
+  width: clamp(7.5rem, 32vw, 10.5rem);
+  aspect-ratio: 1;
+  pointer-events: none;
+  transform-origin: top left;
+  filter: drop-shadow(0 8px 18px rgb(22 10 33 / .65));
+  animation: secret-reveal .24s ease both;
+}
+.secret-heart-photo::before, .secret-heart-photo img {
+  position: absolute;
+  clip-path: url(#secret-heart-shape);
+}
+.secret-heart-photo::before {
+  content: '';
+  inset: 0;
+  background: linear-gradient(160deg, #fff1dc, #eea7c8 60%, #c183bc);
+}
+.secret-heart-photo img {
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  object-fit: cover;
+}
+@keyframes secret-reveal {
+  from { opacity: 0; transform: scale(.88); }
+  to { opacity: 1; transform: scale(1); }
+}
+.secret-heart--middle .secret-heart-photo { inset-inline: auto 0; transform-origin: top right; }
+.secret-heart--last .secret-heart-photo {
+  inset-block: auto 0;
+  transform-origin: bottom left;
+}
 .player-controls { display: grid; justify-items: center; row-gap: clamp(.85rem, 2.5vh, 1.35rem); width: 100%; }
 .empty-playlist { font-size: .85rem; text-shadow: 0 2px 10px #261b43; }
 
