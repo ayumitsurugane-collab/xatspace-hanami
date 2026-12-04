@@ -5,16 +5,16 @@
   if (!playlist) return;
 
   const clue = document.getElementById('secret-clue');
-  const clueKey = 'hanami-secret-clue-seen';
   const clueDuration = 25_000;
+  const clueRepeatAt = 60_000;
   const interactive = 'a[href], button, input, label, textarea, select, summary, [contenteditable], [role="button"], [role="slider"], #love-note, #scene-menu';
   const hearts = [];
 
   let openHeart;
   let hoveredHeart;
   let pinned = false;
-  let clueSeen = false;
-  let clueTimer;
+  let hideClueTimer;
+  let repeatClueTimer;
 
   function closeHeart() {
     if (!openHeart) return;
@@ -58,29 +58,22 @@
   }
 
   function showClue() {
-    if (!clue || clueSeen || playlist.hidden) return;
-    try {
-      if (window.localStorage.getItem(clueKey) !== null) {
-        clueSeen = true;
-        return;
-      }
-    } catch {
-      // Keep the notice state in memory if the browser blocks storage.
-    }
+    if (!clue || playlist.hidden) return;
     clue.hidden = false;
-    clueSeen = true;
-    clueTimer = window.setTimeout(hideClue, clueDuration);
-    try {
-      window.localStorage.setItem(clueKey, '1');
-    } catch {
-      // It stays dismissed for the lifetime of this page.
-    }
+    hideClueTimer = window.setTimeout(() => { clue.hidden = true; }, clueDuration);
   }
 
-  function hideClue() {
-    window.clearTimeout(clueTimer);
-    clueTimer = undefined;
+  function stopClue() {
+    window.clearTimeout(hideClueTimer);
+    window.clearTimeout(repeatClueTimer);
     if (clue) clue.hidden = true;
+  }
+
+  function startClue() {
+    if (!clue || playlist.hidden) return;
+    stopClue();
+    showClue();
+    repeatClueTimer = window.setTimeout(showClue, clueRepeatAt);
   }
 
   for (const wrapper of document.querySelectorAll('.secret-heart')) {
@@ -114,12 +107,12 @@
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     closeHeart();
-    hideClue();
+    stopClue();
   });
-  window.addEventListener('xatspace:start-player', showClue);
+  window.addEventListener('xatspace:start-player', startClue);
   window.addEventListener('xatspace:close-player', () => {
     closeHeart();
-    hideClue();
+    stopClue();
     hoveredHeart = undefined;
   });
 })();
